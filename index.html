@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>影音工作台 · 浏览器版</title>
+<link rel="stylesheet" href="./style.css?v=1" />
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 5.5v13l15-6.5z" fill="currentColor"/></svg>
+      </div>
+      <div class="brand-text">
+        <h1>影音工作台</h1>
+        <p>浏览器版 · MP4 拼接 · MP3 合并 · 提取音轨 · 视频配乐 · 裁剪 · 转码 · 动图去水印</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span class="status" id="ffmpegStatus"><i></i>检测中…</span>
+      <button class="ghost" id="openOutputs" type="button">处理说明</button>
+    </div>
+  </header>
+
+  <main>
+    <aside class="sidebar">
+      <div class="dropzone" id="dropzone" tabindex="0">
+        <input type="file" id="fileInput" multiple accept=".mp4,.m4v,.mov,.mp3,.m4a,.aac,.wav,.flac,.gif,.qmc0,.qmc2,.qmc3,.qmc4,.qmc6,.qmc8,.qmcflac,.qmcogg,.mflac,.mflac0,.mgg,.mgg0,.mgg1,.mgg3,.tkm,.bkcmp3,.bkcflac" hidden />
+        <div class="dz-icon">＋</div>
+        <strong>拖入视频 / 音频</strong>
+        <span>MP4 · MP3 · MOV · M4A · WAV · GIF</span>
+        <span class="dz-extra">也支持 QQ 音乐加密格式（.qmc3 / .qmcflac / .mflac / .mgg）</span>
+        <span class="dz-extra">文件只在本机处理，不会上传服务器</span>
+        <button class="primary sm" id="pickFiles" type="button">选择文件</button>
+        <div class="upload-progress" id="uploadProgress" hidden>
+          <div class="bar"><i></i></div>
+          <span></span>
+        </div>
+      </div>
+      <div class="section-head">
+        <h2>素材库</h2>
+        <span class="count" id="assetCount">0</span>
+      </div>
+      <div class="assets" id="assetList">
+        <p class="empty">还没有素材，先导入 MP4 或 MP3。</p>
+      </div>
+    </aside>
+
+    <section class="workbench">
+      <nav class="tabs" id="tabs">
+        <button class="tab active" data-tab="merge-video" type="button">视频拼接</button>
+        <button class="tab" data-tab="merge-audio" type="button">音频合并</button>
+        <button class="tab" data-tab="extract-audio" type="button">提取音频</button>
+        <button class="tab" data-tab="mux" type="button">视频配乐</button>
+        <button class="tab" data-tab="trim" type="button">片段裁剪</button>
+        <button class="tab" data-tab="convert" type="button">格式导出</button>
+        <button class="tab" data-tab="dewatermark" type="button">动图去水印</button>
+      </nav>
+
+      <div class="panels">
+        <!-- 视频拼接 -->
+        <section class="panel active" data-panel="merge-video">
+          <header class="panel-head">
+            <h2>MP4 视频拼接</h2>
+            <p>按顺序把多个 MP4 接成一个文件。参数一致时自动无损拼接，不一致时自动统一分辨率与编码。</p>
+          </header>
+          <div class="chosen-wrap">
+            <div class="chosen" id="chosen-merge-video"></div>
+            <div class="chosen-actions">
+              <button class="ghost" type="button" data-add="merge-video">＋ 添加视频</button>
+              <button class="ghost danger" type="button" data-clear="merge-video">清空</button>
+            </div>
+          </div>
+          <div class="settings" data-settings="merge-video"></div>
+          <footer class="panel-foot">
+            <p class="hint" id="mergeVideoHint">尚未选择素材</p>
+            <button class="primary" type="button" data-run="merge-video">开始拼接</button>
+          </footer>
+        </section>
+
+        <!-- 音频合并 -->
+        <section class="panel" data-panel="merge-audio">
+          <header class="panel-head">
+            <h2>MP3 音频合并</h2>
+            <p>多段 MP3 顺序合成一个文件，可选统一响度，避免片段之间忽大忽小。</p>
+          </header>
+          <div class="chosen-wrap">
+            <div class="chosen" id="chosen-merge-audio"></div>
+            <div class="chosen-actions">
+              <button class="ghost" type="button" data-add="merge-audio">＋ 添加音频</button>
+              <button class="ghost danger" type="button" data-clear="merge-audio">清空</button>
+            </div>
+          </div>
+          <div class="settings">
+            <div class="setting-group">
+              <h3>音频设置</h3>
+              <div class="grid">
+                <label class="field">
+                  <span>MP3 码率</span>
+                  <select name="audioBitrate">
+                    <option value="128">128 kbps</option>
+                    <option value="192" selected>192 kbps</option>
+                    <option value="256">256 kbps</option>
+                    <option value="320">320 kbps</option>
+                  </select>
+                </label>
+                <label class="check">
+                  <input type="checkbox" name="normalize" checked />
+                  <span>统一响度（-16 LUFS）</span>
+                </label>
+              </div>
+            </div>
+          </div>
+          <footer class="panel-foot">
+            <p class="hint" id="mergeAudioHint">尚未选择素材</p>
+            <button class="primary" type="button" data-run="merge-audio">开始合并</button>
+          </footer>
+        </section>
+
+        <!-- 提取音频 -->
+        <section class="panel" data-panel="extract-audio">
+          <header class="panel-head">
+            <h2>从 MP4 提取 MP3</h2>
+            <p>把视频里的音轨单独导出为 MP3，可只导出其中一段。</p>
+          </header>
+          <div class="chosen-wrap">
+            <div class="chosen" id="chosen-extract-audio"></div>
+            <div class="chosen-actions">
+              <button class="ghost" type="button" data-add="extract-audio">＋ 选择视频</button>
+            </div>
+          </div>
+          <div class="settings">
+            <div class="setting-group">
+              <h3>音频设置</h3>
+              <div class="grid">
+                <label class="field">
+                  <span>MP3 码率</span>
+                  <select name="audioBitrate">
+                    <option value="128">128 kbps</option>
+                    <option value="192" selected>192 kbps</option>
+                    <option value="256">256 kbps</option>
+                    <option value="320">320 kbps</option>
+                  </select>
+                </label>
+              </div>
+              <div class="range-row" data-range="extract-audio" hidden>
+                <div class="range-head">
+                  <span>导出范围</span>
+                  <em data-range-label>完整时长</em>
+                </div>
+                <label class="range-line"><span>起点</span><input type="range" name="start" min="0" max="1" step="0.1" value="0" /><output data-out="start">0.0s</output></label>
+                <label class="range-line"><span>终点</span><input type="range" name="end" min="0" max="1" step="0.1" value="1" /><output data-out="end">0.0s</output></label>
+              </div>
+            </div>
+          </div>
+          <footer class="panel-foot">
+            <p class="hint" id="extractHint">尚未选择素材</p>
+            <button class="primary" type="button" data-run="extract-audio">提取 MP3</button>
+          </footer>
+        </section>
+
+        <!-- 视频配乐 -->
+        <section class="panel" data-panel="mux">
+          <header class="panel-head">
+            <h2>视频配背景音乐</h2>
+            <p>给 MP4 换上或混入 MP3 音乐；音乐比视频短时会自动循环铺满。</p>
+          </header>
+          <div class="two-slots">
+            <div class="slot" data-slot="video">
+              <div class="slot-head"><span>视频</span><button class="ghost sm" type="button" data-slot-pick="video">选择</button></div>
+              <div class="slot-body" data-slot-body="video"><p class="empty">未选择视频</p></div>
+            </div>
+            <div class="slot" data-slot="audio">
+              <div class="slot-head"><span>音乐</span><button class="ghost sm" type="button" data-slot-pick="audio">选择</button></div>
+              <div class="slot-body" data-slot-body="audio"><p class="empty">未选择音乐</p></div>
+            </div>
+          </div>
+          <div class="settings">
+            <div class="setting-group">
+              <h3>混音方式</h3>
+              <div class="grid">
+                <label class="field">
+                  <span>处理方式</span>
+                  <select name="mode">
+                    <option value="mix" selected>保留原声并混合音乐</option>
+                    <option value="replace">丢弃原声，只保留音乐</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>音乐音量 <b data-vol-label="music">60%</b></span>
+                  <input type="range" name="musicVolume" min="0" max="150" step="5" value="60" data-vol="music" />
+                </label>
+                <label class="field">
+                  <span>原声音量 <b data-vol-label="original">100%</b></span>
+                  <input type="range" name="originalVolume" min="0" max="150" step="5" value="100" data-vol="original" />
+                </label>
+                <label class="check">
+                  <input type="checkbox" name="loop" checked />
+                  <span>音乐循环铺满整个视频</span>
+                </label>
+              </div>
+            </div>
+          </div>
+          <div class="settings" data-settings="mux"></div>
+          <footer class="panel-foot">
+            <p class="hint" id="muxHint">需要选择 1 个视频和 1 个音频</p>
+            <button class="primary" type="button" data-run="mux">生成配乐视频</button>
+          </footer>
+        </section>
+
+        <!-- 片段裁剪 -->
+        <section class="panel" data-panel="trim">
+          <header class="panel-head">
+            <h2>片段裁剪</h2>
+            <p>选取一段起止时间，导出成 MP4 或 MP3。</p>
+          </header>
+          <div class="chosen-wrap">
+            <div class="chosen" id="chosen-trim"></div>
+            <div class="chosen-actions">
+              <button class="ghost" type="button" data-add="trim">＋ 选择素材</button>
+            </div>
+          </div>
+          <div class="settings">
+            <div class="setting-group">
+              <h3>裁剪范围</h3>
+              <div class="range-row" data-range="trim" hidden>
+                <div class="range-head">
+                  <span>选中区间</span>
+                  <em data-range-label>完整时长</em>
+                </div>
+                <label class="range-line"><span>起点</span><input type="range" name="start" min="0" max="1" step="0.1" value="0" /><output data-out="start">0.0s</output></label>
+                <label class="range-line"><span>终点</span><input type="range" name="end" min="0" max="1" step="0.1" value="1" /><output data-out="end">0.0s</output></label>
+              </div>
+              <div class="grid">
+                <label class="field">
+                  <span>导出格式</span>
+                  <select name="output">
+                    <option value="mp4" selected>MP4 视频</option>
+                    <option value="mp3">MP3 音频</option>
+                  </select>
+                </label>
+                <label class="check">
+                  <input type="checkbox" name="fastCopy" />
+                  <span>极速模式（关键帧对齐，不重编码）</span>
+                </label>
+              </div>
+            </div>
+          </div>
+          <div class="settings" data-settings="trim"></div>
+          <footer class="panel-foot">
+            <p class="hint" id="trimHint">尚未选择素材</p>
+            <button class="primary" type="button" data-run="trim">导出裁剪片段</button>
+          </footer>
+        </section>
+
+        <!-- 格式导出 -->
+        <section class="panel" data-panel="convert">
+          <header class="panel-head">
+            <h2>格式导出与压缩</h2>
+            <p>把素材重新导出为 MP4 或 MP3，可调整分辨率、码率与画质，用来压体积或统一规格。</p>
+          </header>
+          <div class="chosen-wrap">
+            <div class="chosen" id="chosen-convert"></div>
+            <div class="chosen-actions">
+              <button class="ghost" type="button" data-add="convert">＋ 选择素材</button>
+            </div>
+          </div>
+          <div class="settings">
+            <div class="setting-group">
+              <h3>导出格式</h3>
+              <div class="grid">
+                <label class="field">
+                  <span>目标格式</span>
+                  <select name="format">
+                    <option value="mp4" selected>MP4 视频</option>
+                    <option value="mp3">MP3 音频</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+          </div>
+          <div class="settings" data-settings="convert"></div>
+          <footer class="panel-foot">
+            <p class="hint" id="convertHint">尚未选择素材</p>
+            <button class="primary" type="button" data-run="convert">开始导出</button>
+          </footer>
+        </section>
+
+        <!-- 动图去水印 -->
+        <section class="panel" data-panel="dewatermark">
+          <header class="panel-head">
+            <h2>动图去水印</h2>
+            <p>支持 GIF 动图：在预览图上拖出要处理的水印区域，再选择裁切、遮盖或修复。位置固定的水印效果好；会移动的水印无法完全去除。</p>
+          </header>
+          <div class="chosen-wrap">
+            <div class="chosen" id="chosen-dewatermark"></div>
+            <div class="chosen-actions">
+              <button class="ghost" type="button" data-add="dewatermark">＋ 选择动图</button>
+            </div>
+          </div>
+
+          <div class="wm-stage-wrap" id="wmStageWrap" hidden>
+            <div class="wm-stage" id="wmStage">
+              <img id="wmImage" alt="动图预览" draggable="false" />
+              <div class="wm-select" id="wmSelect" hidden></div>
+            </div>
+            <div class="wm-info">
+              <span id="wmInfo">在图上按住鼠标，拖出要盖住或裁掉的区域</span>
+              <button class="ghost sm" id="wmReset" type="button">清除选区</button>
+            </div>
+          </div>
+
+          <div class="settings">
+            <div class="setting-group">
+              <h3>处理方式</h3>
+              <div class="grid">
+                <label class="field">
+                  <span>去水印方式</span>
+                  <select name="wmMode">
+                    <option value="color" selected>纯色遮盖（最稳）</option>
+                    <option value="crop">裁切边缘（最干净）</option>
+                    <option value="blur">模糊遮盖</option>
+                    <option value="mosaic">马赛克遮盖</option>
+                    <option value="delogo">邻域修复（适合小水印）</option>
+                  </select>
+                </label>
+                <label class="field" data-wm-color>
+                  <span>遮盖颜色</span>
+                  <input type="color" name="wmColor" value="#000000" />
+                </label>
+                <label class="field">
+                  <span>导出格式</span>
+                  <select name="wmFormat">
+                    <option value="gif" selected>GIF 动图</option>
+                    <option value="mp4">MP4 视频</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>帧率</span>
+                  <select name="wmFps">
+                    <option value="source" selected>保持原始</option>
+                    <option value="20">20 fps</option>
+                    <option value="15">15 fps</option>
+                    <option value="10">10 fps</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>输出宽度</span>
+                  <select name="wmWidth">
+                    <option value="0" selected>保持原始</option>
+                    <option value="640">640 px</option>
+                    <option value="480">480 px</option>
+                    <option value="320">320 px</option>
+                  </select>
+                </label>
+              </div>
+              <p class="hint" id="wmCropHint" hidden></p>
+            </div>
+          </div>
+
+          <footer class="panel-foot">
+            <p class="hint" id="dewatermarkHint">尚未选择动图</p>
+            <button class="primary" type="button" data-run="dewatermark">开始去水印</button>
+          </footer>
+        </section>
+      </div>
+
+      <section class="queue">
+        <div class="section-head">
+          <h2>任务进度</h2>
+          <button class="ghost sm" id="refreshOutputs" type="button">刷新文件</button>
+        </div>
+        <div class="jobs" id="jobList"><p class="empty">还没有运行中的任务。</p></div>
+        <div class="section-head">
+          <h2>输出文件</h2>
+          <span class="count" id="outputCount">0</span>
+        </div>
+        <div class="outputs" id="outputList"><p class="empty">生成的视频与音频会出现在这里。</p></div>
+      </section>
+    </section>
+  </main>
+
+  <div class="modal" id="picker" hidden>
+    <div class="modal-card">
+      <header>
+        <h2 id="pickerTitle">选择素材</h2>
+        <button class="icon-btn" type="button" data-close-picker aria-label="关闭">✕</button>
+      </header>
+      <div class="modal-body" id="pickerBody"></div>
+      <footer>
+        <span class="hint" id="pickerHint">点击可多选，选择顺序即处理顺序</span>
+        <div class="modal-actions">
+          <button class="ghost" type="button" data-close-picker>取消</button>
+          <button class="primary" type="button" id="pickerConfirm">确定</button>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <div class="toasts" id="toasts"></div>
+</div>
+<script src="./vendor/qmcwasm.js"></script>
+<script type="module" src="./app.js?v=1"></script>
+</body>
+</html>
