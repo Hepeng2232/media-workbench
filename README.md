@@ -42,6 +42,7 @@ npx serve .
 - 动态 WebP 暂不支持（内置 ffmpeg 无法解码 ANIM/ANMF）；
 - QQ 音乐 `STag` / `musicex` 加密的密钥不在文件里，无法离线解密；
 - 动图去水印对**移动水印**无效，只适合位置固定的水印。
+- 动态照片只处理**内嵌视频**：HEIC/JPEG 静态封面上的水印不会被修改；保留动态格式时，封面保持原样。`.heic` 单独导入不支持（内置 ffmpeg 无 HEIC 解码），Live Photo 请导入 `.livp` 或 `.mov`。
 
 ## 第三方组件
 

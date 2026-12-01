@@ -95,6 +95,7 @@ function assetMeta(asset) {
   const bits = [asset.durationText || '0:00'];
   if (asset.kind === 'video') bits.push(asset.resolution || '视频');
   if (asset.animated) bits.push('GIF 动图');
+  if (asset.motion) bits.push(asset.motion.kind === 'android' ? '安卓动态照片' : 'Live Photo');
   if (asset.probe && asset.probe.audio) bits.push(asset.probe.audio.codec.toUpperCase());
   if (asset.encrypted) bits.push(`QQ音乐 ${asset.sourceExt} → ${String(asset.ext).replace('.', '').toUpperCase()}`);
   bits.push(fmtSize(asset.size));
@@ -435,7 +436,7 @@ function bindChosen() {
         title: name === 'merge-video' ? '添加视频片段'
           : name === 'merge-audio' ? '添加音频片段'
             : name === 'extract-audio' ? '选择要提取音轨的视频'
-              : name === 'dewatermark' ? '选择 GIF 动图'
+              : name === 'dewatermark' ? '选择动态照片或 GIF'
                 : '选择素材',
         multiple: name === 'merge-video' || name === 'merge-audio',
         filter,
@@ -524,7 +525,7 @@ function pickerAssets() {
   const filter = pickerConfig ? pickerConfig.filter : 'any';
   return state.assets.filter((asset) => {
     if (filter === 'any') return true;
-    if (filter === 'animated') return Boolean(asset.animated);
+    if (filter === 'animated') return Boolean(asset.animated || asset.motion);
     return asset.kind === filter;
   });
 }
@@ -536,7 +537,7 @@ function renderPicker() {
   if (!assets.length) {
     const label = pickerConfig.filter === 'video' ? '素材库里还没有视频'
       : pickerConfig.filter === 'audio' ? '素材库里还没有音频'
-        : pickerConfig.filter === 'animated' ? '素材库里还没有 GIF 动图'
+        : pickerConfig.filter === 'animated' ? '素材库里还没有动态照片或 GIF'
           : '素材库是空的';
     body.innerHTML = `<p class="empty" style="padding:18px 4px">${label}，请先在左侧导入文件。</p>`;
     $('#pickerConfirm').disabled = true;
@@ -555,7 +556,7 @@ function renderPicker() {
         <div class="pick-name" title="${escapeHtml(asset.name)}">${escapeHtml(asset.name)}</div>
         <div class="pick-meta">${escapeHtml(assetMeta(asset))}</div>
       </div>
-      <span class="pick-tag">${asset.animated ? '动图' : KIND_LABEL[asset.kind] || ''}</span>`;
+      <span class="pick-tag">${asset.motion ? '动态照片' : asset.animated ? '动图' : KIND_LABEL[asset.kind] || ''}</span>`;
     node.addEventListener('click', () => {
       if (pickerConfig.multiple) {
         const at = pickerIds.indexOf(asset.id);
@@ -695,7 +696,7 @@ function bindRanges() {
   });
 }
 
-/* ============ 动图去水印 ============ */
+/* ============ 动态照片去水印 ============ */
 
 const WM_SIDE_LABEL = { bottom: '底部', right: '右侧', top: '顶部', left: '左侧' };
 
@@ -703,25 +704,66 @@ function wmPanel() {
   return $('[data-panel="dewatermark"]');
 }
 
+function wmMetrics() {
+  const img = $('#wmImage');
+  const video = $('#wmVideo');
+  const useVideo = video && !video.hidden;
+  const el = useVideo ? video : img;
+  if (!el) return null;
+  return {
+    el,
+    rect: el.getBoundingClientRect(),
+    naturalW: useVideo ? el.videoWidth : el.naturalWidth,
+    naturalH: useVideo ? el.videoHeight : el.naturalHeight,
+  };
+}
+
+function syncWmFormatOptions(asset) {
+  const select = wmPanel() && wmPanel().querySelector('[name="wmFormat"]');
+  if (!select) return;
+  const isMotion = Boolean(asset && asset.motion);
+  const isGif = Boolean(asset && asset.animated);
+  const gifOption = select.querySelector('[data-gif-option]');
+  const motionOption = select.querySelector('[data-motion-option]');
+  if (gifOption) gifOption.hidden = !isGif;
+  if (motionOption) motionOption.hidden = !isMotion;
+  select.value = isMotion ? 'mp4' : 'gif';
+}
+
 function setupWmStage(asset) {
   const wrap = $('#wmStageWrap');
   const img = $('#wmImage');
+  const video = $('#wmVideo');
   const sel = $('#wmSelect');
   if (!wrap || !img || !sel) return;
-  if (!asset || !asset.animated) {
+  const supported = asset && (asset.animated || asset.motion);
+  if (!supported) {
     wmState.assetId = null;
     wmState.box = null;
     wrap.hidden = true;
     img.removeAttribute('src');
+    img.hidden = false;
+    if (video) { video.hidden = true; video.removeAttribute('src'); }
     sel.hidden = true;
     return;
   }
-  if (wmState.assetId === asset.id && img.getAttribute('src')) return;
+  if (wmState.assetId === asset.id && (img.getAttribute('src') || (video && video.getAttribute('src')))) return;
   wmState.assetId = asset.id;
   wmState.box = null;
   sel.hidden = true;
   wrap.hidden = false;
-  img.src = asset.url;
+  if (asset.motion && !asset.animated && video) {
+    img.hidden = true;
+    img.removeAttribute('src');
+    video.hidden = false;
+    video.src = asset.url;
+    video.load();
+  } else {
+    if (video) { video.hidden = true; video.removeAttribute('src'); }
+    img.hidden = false;
+    img.src = asset.url;
+  }
+  syncWmFormatOptions(asset);
   updateWmInfo();
 }
 
@@ -730,27 +772,26 @@ function updateWmInfo() {
   if (!info) return;
   const asset = assetById(wmState.assetId);
   if (!asset) {
-    info.textContent = '在图上按住鼠标，拖出要盖住或裁掉的区域';
+    info.textContent = '在预览上按住鼠标，拖出要盖住或裁掉的区域';
     return;
   }
   const video = (asset.probe && asset.probe.video) || {};
   const box = wmState.box;
   info.textContent = box
-    ? `选区 ${box.w}×${box.h} @ (${box.x}, ${box.y}) · 原图 ${video.width}×${video.height}`
-    : `原图 ${video.width}×${video.height} · 在图上拖出要处理的水印区域`;
+    ? `选区 ${box.w}×${box.h} @ (${box.x}, ${box.y}) · 原视频 ${video.width}×${video.height}`
+    : `原视频 ${video.width}×${video.height} · 在预览上拖出要处理的水印区域`;
 }
 
 function paintWmBox(box) {
-  const img = $('#wmImage');
   const sel = $('#wmSelect');
-  if (!img || !sel) return;
-  if (!box || !img.naturalWidth) {
+  const metrics = wmMetrics();
+  if (!sel || !metrics) return;
+  if (!box || !metrics.naturalW) {
     sel.hidden = true;
     return;
   }
-  const rect = img.getBoundingClientRect();
-  const scaleX = rect.width / img.naturalWidth;
-  const scaleY = rect.height / img.naturalHeight;
+  const scaleX = metrics.rect.width / metrics.naturalW;
+  const scaleY = metrics.rect.height / metrics.naturalH;
   sel.style.left = `${box.x * scaleX}px`;
   sel.style.top = `${box.y * scaleY}px`;
   sel.style.width = `${box.w * scaleX}px`;
@@ -793,9 +834,8 @@ function updateWmModeUI() {
 
 function bindWm() {
   const stage = $('#wmStage');
-  const img = $('#wmImage');
   const sel = $('#wmSelect');
-  if (!stage || !img || !sel) return;
+  if (!stage || !sel) return;
 
   let drag = null;
   const clampPos = (value, max) => Math.min(Math.max(0, value), max);
@@ -803,12 +843,12 @@ function bindWm() {
   stage.addEventListener('pointerdown', (event) => {
     if (!wmState.assetId) return;
     if (typeof event.button === 'number' && event.button !== 0) return;
-    const rect = img.getBoundingClientRect();
-    if (rect.width < 4 || rect.height < 4) return;
+    const metrics = wmMetrics();
+    if (!metrics || metrics.rect.width < 4) return;
     drag = {
-      x0: clampPos(event.clientX - rect.left, rect.width),
-      y0: clampPos(event.clientY - rect.top, rect.height),
-      rect,
+      x0: clampPos(event.clientX - metrics.rect.left, metrics.rect.width),
+      y0: clampPos(event.clientY - metrics.rect.top, metrics.rect.height),
+      rect: metrics.rect,
     };
     try { stage.setPointerCapture(event.pointerId); } catch (_) { /* ignore */ }
     sel.hidden = true;
@@ -836,20 +876,19 @@ function bindWm() {
 
   const finish = () => {
     if (!drag) return;
+    const metrics = wmMetrics();
     const rect = drag.rect;
     drag = null;
-    if (sel.hidden) {
+    if (sel.hidden || !metrics) {
       wmState.box = null;
       refreshPanel('dewatermark');
       return;
     }
-    const naturalW = img.naturalWidth || rect.width;
-    const naturalH = img.naturalHeight || rect.height;
     const box = {
-      x: Math.round((parseFloat(sel.style.left) || 0) / rect.width * naturalW),
-      y: Math.round((parseFloat(sel.style.top) || 0) / rect.height * naturalH),
-      w: Math.round((parseFloat(sel.style.width) || 0) / rect.width * naturalW),
-      h: Math.round((parseFloat(sel.style.height) || 0) / rect.height * naturalH),
+      x: Math.round((parseFloat(sel.style.left) || 0) / rect.width * metrics.naturalW),
+      y: Math.round((parseFloat(sel.style.top) || 0) / rect.height * metrics.naturalH),
+      w: Math.round((parseFloat(sel.style.width) || 0) / rect.width * metrics.naturalW),
+      h: Math.round((parseFloat(sel.style.height) || 0) / rect.height * metrics.naturalH),
     };
     if (box.w < 4 || box.h < 4) {
       wmState.box = null;
@@ -879,6 +918,14 @@ function bindWm() {
     refreshPanel('dewatermark');
   });
   panel.querySelector('[name="wmFormat"]').addEventListener('change', () => refreshPanel('dewatermark'));
+
+  const video = $('#wmVideo');
+  if (video) {
+    video.addEventListener('loadedmetadata', () => {
+      if (wmState.box) paintWmBox(wmState.box);
+      updateWmInfo();
+    });
+  }
 
   window.addEventListener('resize', () => {
     if (wmState.box) paintWmBox(wmState.box);
@@ -1027,13 +1074,13 @@ function refreshPanel(name) {
   if (name === 'dewatermark') {
     const asset = assetById(ids[0]);
     if (!asset) {
-      setHint('dewatermarkHint', '尚未选择动图');
+      setHint('dewatermarkHint', '尚未选择动态照片或 GIF');
       setRunState(name, false);
       updateWmModeUI();
       return;
     }
-    if (!asset.animated) {
-      setHint('dewatermarkHint', '该功能仅支持 GIF 动图', true);
+    if (!asset.animated && !asset.motion) {
+      setHint('dewatermarkHint', '请选择手机动态照片（.jpg/.livp）或 GIF', true);
       setRunState(name, false);
       return;
     }
@@ -1345,7 +1392,7 @@ function bindRun() {
           const id = state.selection[type][0];
           if (!id) throw new Error('请选择 GIF 动图');
           const asset = assetById(id);
-          if (!asset || !asset.animated) throw new Error('该功能仅支持 GIF 动图');
+          if (!asset || (!asset.animated && !asset.motion)) throw new Error('请选择手机动态照片或 GIF');
           if (!wmState.box) throw new Error('请先在预览图上框选水印区域');
           const fpsValue = panel.querySelector('[name="wmFps"]').value;
           await submitTask(type, {

@@ -5,15 +5,18 @@ import {
 import { probeBytes } from './probe.js';
 import { buildPlan, TASK_LABELS } from './recipes.js';
 import * as qmc from './qmc.js';
+import * as motion from './motionphoto.js';
 import * as store from './store.js';
 
 const ALLOWED_EXT = new Set([
   '.mp4', '.m4v', '.mov', '.mp3', '.m4a', '.aac', '.wav', '.flac', '.gif',
+  '.jpg', '.jpeg', '.livp',
   ...Object.keys(qmc.ENCRYPTED_EXT_MAP),
 ]);
 
 const MAX_BYTES = 1.5 * 1024 * 1024 * 1024;
 const ANIMATED_EXT = new Set(['.gif']);
+const MOTION_INPUT_EXT = new Set(['.jpg', '.jpeg', '.livp']);
 
 const state = {
   assets: new Map(),
@@ -35,7 +38,7 @@ const stripExt = (name) => String(name || '').replace(/\.[^.]+$/, '');
 const mimeOf = (ext) => ({
   '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mov': 'video/quicktime',
   '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.wav': 'audio/wav', '.flac': 'audio/flac',
-  '.gif': 'image/gif', '.ogg': 'audio/ogg',
+  '.gif': 'image/gif', '.ogg': 'audio/ogg', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.livp': 'application/octet-stream',
 }[ext] || 'application/octet-stream');
 
 function humanDuration(seconds) {
@@ -78,6 +81,7 @@ function publicAsset(asset) {
     decryptedExt: asset.encrypted ? asset.encrypted.decryptedExt : null,
     songId: asset.encrypted ? asset.encrypted.songId || '' : '',
     animated: Boolean(asset.animated),
+    motion: asset.motion ? { kind: asset.motion.kind, ext: asset.motion.ext } : null,
     url: objectUrl(`a:${asset.id}`, asset.blob),
     downloadUrl: objectUrl(`a:${asset.id}`, asset.blob),
   };
@@ -138,6 +142,19 @@ export async function upload(file, onProgress = () => {}) {
   let bytes = raw;
   let finalExt = ext;
   let encrypted = null;
+  let motionInfo = null;
+  let sourceBlob = null;
+
+  if (MOTION_INPUT_EXT.has(ext)) {
+    onProgress(12, '解析动态照片');
+    const parsed = await motion.parseMotionPhoto(raw, ext, name);
+    if (parsed.kind === 'none') throw new Error('没有在这个文件里找到内嵌视频，它可能不是手机动态照片');
+    motionInfo = { kind: parsed.kind, ext, videoName: parsed.videoName || '' };
+    sourceBlob = new Blob([raw.slice().buffer], { type: 'application/octet-stream' });
+    bytes = parsed.video;
+    finalExt = `.${parsed.videoExt}`;
+    onProgress(30, '已提取内嵌视频');
+  }
 
   if (qmc.isEncryptedExt(ext)) {
     onProgress(18, 'QQ 音乐解密');
@@ -155,7 +172,7 @@ export async function upload(file, onProgress = () => {}) {
   onProgress(82, '保存到本地素材库');
 
   const id = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
-  const displayName = encrypted
+  const displayName = (encrypted || motionInfo)
     ? `${stripExt(name)}.${finalExt.slice(1)}`
     : name;
   const blob = new Blob([bytes.slice().buffer], { type: mimeOf(finalExt) });
@@ -169,6 +186,8 @@ export async function upload(file, onProgress = () => {}) {
     createdAt: Date.now(),
     probe,
     encrypted,
+    motion: motionInfo,
+    source: sourceBlob,
     animated: ANIMATED_EXT.has(finalExt),
     blob,
   };
@@ -261,13 +280,24 @@ async function executeJob(job, plan, inputs) {
     const bytes = await readFile(plan.outFile);
     if (!bytes || !bytes.length) throw new Error('输出文件为空，请检查源素材是否完整');
 
-    const ext = extOf(plan.outFile);
+    let outBytes = bytes;
+    let outExt = extOf(plan.outFile);
+    if (plan.repack) {
+      const asset = state.assets.get(plan.repack.assetId);
+      if (!asset || !asset.source) throw new Error('找不到动态照片源文件，请重新导入');
+      const sourceBytes = new Uint8Array(await asset.source.arrayBuffer());
+      const parsed = await motion.parseMotionPhoto(sourceBytes, asset.motion.ext, asset.name);
+      const packed = motion.repackMotion(parsed, bytes, 'mp4');
+      outBytes = packed.bytes;
+      outExt = `.${packed.ext}`;
+    }
+
     const output = {
       id: plan.outName,
       name: plan.outName,
-      size: bytes.length,
+      size: outBytes.length,
       createdAt: Date.now(),
-      blob: new Blob([bytes.slice().buffer], { type: mimeOf(ext) }),
+      blob: new Blob([outBytes.slice().buffer], { type: outExt === '.livp' ? 'application/octet-stream' : mimeOf(outExt) }),
     };
     await store.putOutput(output);
     state.outputs.set(output.id, output);

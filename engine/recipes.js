@@ -449,11 +449,12 @@ function buildDewatermark(params, ctx) {
   if (!box) fail('请先在预览图上框选水印区域');
 
   const mode = WATERMARK_MODES[params.mode] ? params.mode : 'color';
-  const format = params.format === 'mp4' ? 'mp4' : 'gif';
+  const motionRepack = params.format === 'motion' && item.motion;
+  const format = motionRepack ? 'mp4' : (params.format === 'mp4' ? 'mp4' : 'gif');
   const fps = clamp(params.fps || video.fps || 10, 1, 50);
   const sourceDuration = Number(item.probe.duration) || 0;
-  const outFile = `${ctx.outBase}.${format}`;
-  const outName = makeOutName(params.nameBase || item.name, '去水印', format);
+  const outFile = `${ctx.outBase}.${motionRepack ? 'mp4' : format}`;
+  const outName = makeOutName(params.nameBase || item.name, '去水印', motionRepack ? (item.motion.kind === 'android' ? 'jpg' : 'livp') : format);
 
   let cropInfo = null;
   if (mode === 'crop') {
@@ -504,6 +505,7 @@ function buildDewatermark(params, ctx) {
 
   return {
     outFile, outName, duration: sourceDuration,
+    repack: motionRepack ? { assetId: item.id, kind: item.motion.kind } : null,
     steps: [{ label: `动图去水印 · ${detail}`, duration: sourceDuration || 1, args }],
   };
 }
