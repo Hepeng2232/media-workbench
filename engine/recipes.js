@@ -237,7 +237,6 @@ function buildAudioMerge(params, ctx) {
 function buildExtractAudio(params, ctx) {
   const item = params.item;
   if (!item) fail('请选择要提取音频的视频');
-  if (!hasAudio(item)) fail('该视频没有音轨，无法提取音频');
   const options = normalizeVideoOptions(params.options);
   const range = timeRange(params, item.probe.duration);
   const outFile = `${ctx.outBase}.mp3`;
@@ -247,7 +246,7 @@ function buildExtractAudio(params, ctx) {
     steps: [{
       label: '提取音轨并编码 MP3',
       duration: range.duration,
-      args: ['-ss', range.start.toFixed(3), '-t', range.duration.toFixed(3), '-i', item.fs, '-vn', ...audioEncoderArgs(options, { codec: 'mp3' }), outFile],
+      args: ['-ss', range.start.toFixed(3), '-t', range.duration.toFixed(3), '-i', item.fs, '-vn', '-map', '0:a:0?', ...audioEncoderArgs(options, { codec: 'mp3' }), outFile],
     }],
   };
 }
@@ -312,7 +311,6 @@ function buildTrim(params, ctx) {
   const options = normalizeVideoOptions(params.options);
 
   if (output === 'mp3') {
-    if (!hasAudio(item)) fail('该素材没有音轨，无法导出 MP3');
     const outFile = `${ctx.outBase}.mp3`;
     const outName = makeOutName(params.nameBase || item.name, '裁剪', 'mp3');
     return {
@@ -320,7 +318,7 @@ function buildTrim(params, ctx) {
       steps: [{
         label: '裁剪音频',
         duration: range.duration,
-        args: ['-ss', range.start.toFixed(3), '-t', range.duration.toFixed(3), '-i', item.fs, '-vn', ...audioEncoderArgs(options, { codec: 'mp3' }), outFile],
+        args: ['-ss', range.start.toFixed(3), '-t', range.duration.toFixed(3), '-i', item.fs, '-vn', '-map', '0:a:0?', ...audioEncoderArgs(options, { codec: 'mp3' }), outFile],
       }],
     };
   }
@@ -360,7 +358,6 @@ function buildConvert(params, ctx) {
   const sourceDuration = Number(item.probe.duration) || 0;
 
   if (format === 'mp3') {
-    if (!hasAudio(item)) fail('该素材没有音轨，无法导出 MP3');
     const range = timeRange(params, sourceDuration);
     const outFile = `${ctx.outBase}.mp3`;
     const outName = makeOutName(params.nameBase || item.name, '音频', 'mp3');
@@ -369,7 +366,7 @@ function buildConvert(params, ctx) {
       steps: [{
         label: '导出 MP3',
         duration: range.duration,
-        args: ['-ss', range.start.toFixed(3), '-t', range.duration.toFixed(3), '-i', item.fs, '-vn', ...audioEncoderArgs(options, { codec: 'mp3' }), outFile],
+        args: ['-ss', range.start.toFixed(3), '-t', range.duration.toFixed(3), '-i', item.fs, '-vn', '-map', '0:a:0?', ...audioEncoderArgs(options, { codec: 'mp3' }), outFile],
       }],
     };
   }

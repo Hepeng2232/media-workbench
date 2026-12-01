@@ -227,6 +227,14 @@ async function cleanupJob(jobId, outFile) {
   } catch (_) { /* ignore */ }
 }
 
+function friendlyTaskError(type, message) {
+  const text = String(message || '');
+  if (['extract-audio', 'convert', 'trim'].includes(type) && /does not contain any stream|matches no streams|stream map|没有音轨|no audio/i.test(text)) {
+    return '未能导出音频：没有检测到可用音轨。手机录屏常见原因是录屏时未开启麦克风或系统声音，请先确认这段视频本身有声音。';
+  }
+  return text || '处理失败';
+}
+
 async function executeJob(job, plan, inputs) {
   job.status = 'running';
   let completed = 0;
@@ -279,7 +287,7 @@ async function executeJob(job, plan, inputs) {
     job.status = 'error';
     job.progress = 100;
     job.stage = '失败';
-    job.error = err.message || '处理失败';
+    job.error = friendlyTaskError(job.type, err.message);
     job.finishedAt = Date.now();
   } finally {
     await deleteFile(plan.outFile);

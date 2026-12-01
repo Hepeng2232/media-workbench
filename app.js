@@ -977,8 +977,8 @@ function refreshPanel(name) {
       return;
     }
     if (!(asset.probe && asset.probe.audio)) {
-      setHint('extractHint', '这个视频没有音轨，无法提取音频', true);
-      setRunState(name, false);
+      setHint('extractHint', '未检测到音轨，录屏可能未录音；仍可尝试提取', true);
+      setRunState(name, true);
       return;
     }
     setHint('extractHint', `${asset.name} · 时长 ${asset.durationText} · 将导出 MP3`);
