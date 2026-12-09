@@ -6,7 +6,7 @@ export const TASK_LABELS = {
   mux: '视频配乐',
   trim: '片段裁剪',
   convert: '格式导出',
-  dewatermark: '动图去水印',
+  dewatermark: '视频去水印',
 };
 
 const RESOLUTION_PRESETS = {
@@ -405,7 +405,7 @@ function buildConvert(params, ctx) {
   };
 }
 
-/* ---------------- 动图去水印 ---------------- */
+/* ---------------- 视频去水印 ---------------- */
 
 function normalizeBox(raw, width, height) {
   if (!raw) return null;
@@ -439,19 +439,22 @@ function cropRectFor(box, width, height) {
 
 function buildDewatermark(params, ctx) {
   const item = params.item;
-  if (!item) fail('请选择要去水印的动图');
+  if (!item) fail('请选择要去水印的视频、动态照片或动图');
   const video = item.probe && item.probe.video;
-  if (!video || !video.width || !video.height) fail('无法读取动图尺寸，请确认文件是有效的 GIF 动图');
+  if (!video || !video.width || !video.height) fail('无法读取视频尺寸，请确认文件是有效的 MP4 / MOV / 动态照片 / GIF');
 
   const width = video.width;
   const height = video.height;
   const box = normalizeBox(params.box, width, height);
-  if (!box) fail('请先在预览图上框选水印区域');
+  if (!box) fail('请先在预览上框选水印区域');
 
+  const isMotion = Boolean(item.motion);
+  const isAnimated = Boolean(item.animated);
+  const isVideo = !isMotion && !isAnimated;
   const mode = WATERMARK_MODES[params.mode] ? params.mode : 'color';
-  const motionRepack = params.format === 'motion' && item.motion;
-  const format = motionRepack ? 'mp4' : (params.format === 'mp4' ? 'mp4' : 'gif');
-  const fps = clamp(params.fps || video.fps || 10, 1, 50);
+  const motionRepack = params.format === 'motion' && isMotion;
+  const format = motionRepack || isVideo || params.format === 'mp4' ? 'mp4' : 'gif';
+  const fps = clamp(params.fps || video.fps || (isVideo ? 30 : 10), 1, 60);
   const sourceDuration = Number(item.probe.duration) || 0;
   const outFile = `${ctx.outBase}.${motionRepack ? 'mp4' : format}`;
   const outName = makeOutName(params.nameBase || item.name, '去水印', motionRepack ? (item.motion.kind === 'android' ? 'jpg' : 'livp') : format);
@@ -495,8 +498,16 @@ function buildDewatermark(params, ctx) {
   }
 
   const args = ['-i', item.fs, '-filter_complex', graphParts.join(';'), '-map', format === 'gif' ? '[gout]' : '[v]'];
-  if (format === 'gif') args.push('-loop', '0');
-  else args.push('-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', '-preset', 'veryfast', '-movflags', '+faststart', '-an');
+  if (format === 'gif') {
+    args.push('-loop', '0');
+  } else {
+    args.push('-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', '-preset', 'veryfast', '-movflags', '+faststart');
+    if (isVideo && hasAudio(item)) {
+      args.push('-map', '0:a:0?', '-c:a', 'aac', '-b:a', '128k');
+    } else {
+      args.push('-an');
+    }
+  }
   args.push(outFile);
 
   const detail = mode === 'crop'
@@ -506,7 +517,7 @@ function buildDewatermark(params, ctx) {
   return {
     outFile, outName, duration: sourceDuration,
     repack: motionRepack ? { assetId: item.id, kind: item.motion.kind } : null,
-    steps: [{ label: `动图去水印 · ${detail}`, duration: sourceDuration || 1, args }],
+    steps: [{ label: `${isVideo ? '视频' : isMotion ? '动态照片' : '动图'}去水印 · ${detail}`, duration: sourceDuration || 1, args }],
   };
 }
 

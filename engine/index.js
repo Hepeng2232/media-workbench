@@ -3,7 +3,7 @@ import {
   loadEngine, run, writeFile, readFile, deleteFile, getTailLogs,
 } from './ffmpeg.js';
 import { probeBytes } from './probe.js';
-import { buildPlan, TASK_LABELS } from './recipes.js';
+import { buildPlan, TASK_LABELS } from './recipes.js?v=7';
 import * as qmc from './qmc.js';
 import * as motion from './motionphoto.js';
 import * as store from './store.js';
@@ -130,7 +130,7 @@ export async function upload(file, onProgress = () => {}) {
   const name = file.name || `素材-${Date.now()}`;
   const ext = extOf(name);
   if (!ALLOWED_EXT.has(ext)) {
-    throw new Error(`不支持的文件类型：${ext || '未知'}（支持 MP4 / MP3 / GIF / MOV / M4A / WAV，以及 QQ 音乐加密格式）`);
+    throw new Error(`不支持的文件类型：${ext || '未知'}（支持 MP4 / MP3 / MOV / M4A / WAV / GIF / 动态照片，以及 QQ 音乐加密格式）`);
   }
   if (file.size > MAX_BYTES) {
     throw new Error('文件超过 1.5GB，浏览器版无法处理，请改用本地服务版');

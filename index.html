@@ -15,7 +15,7 @@
       </div>
       <div class="brand-text">
         <h1>影音工作台</h1>
-        <p>浏览器版 · MP4 拼接 · MP3 合并 · 提取音轨 · 视频配乐 · 裁剪 · 转码 · 动图去水印</p>
+        <p>浏览器版 · MP4 拼接 · MP3 合并 · 提取音轨 · 视频配乐 · 裁剪 · 转码 · 视频去水印</p>
       </div>
     </div>
     <div class="top-actions">
@@ -27,7 +27,7 @@
   <main>
     <aside class="sidebar">
       <div class="dropzone" id="dropzone" tabindex="0">
-        <input type="file" id="fileInput" multiple accept=".mp4,.m4v,.mov,.mp3,.m4a,.aac,.wav,.flac,.gif,.qmc0,.qmc2,.qmc3,.qmc4,.qmc6,.qmc8,.qmcflac,.qmcogg,.mflac,.mflac0,.mgg,.mgg0,.mgg1,.mgg3,.tkm,.bkcmp3,.bkcflac" hidden />
+        <input type="file" id="fileInput" multiple accept=".mp4,.m4v,.mov,.mp3,.m4a,.aac,.wav,.flac,.gif,.jpg,.jpeg,.livp,.qmc0,.qmc2,.qmc3,.qmc4,.qmc6,.qmc8,.qmcflac,.qmcogg,.mflac,.mflac0,.mgg,.mgg0,.mgg1,.mgg3,.tkm,.bkcmp3,.bkcflac" hidden />
         <div class="dz-icon">＋</div>
         <strong>拖入视频 / 音频</strong>
         <span>MP4 · MP3 · MOV · M4A · WAV · GIF</span>
@@ -56,7 +56,7 @@
         <button class="tab" data-tab="mux" type="button">视频配乐</button>
         <button class="tab" data-tab="trim" type="button">片段裁剪</button>
         <button class="tab" data-tab="convert" type="button">格式导出</button>
-        <button class="tab" data-tab="dewatermark" type="button">动态照片去水印</button>
+        <button class="tab" data-tab="dewatermark" type="button">视频去水印</button>
       </nav>
 
       <div class="panels">
@@ -288,16 +288,16 @@
           </footer>
         </section>
 
-        <!-- 动图去水印 -->
+        <!-- 视频去水印 -->
         <section class="panel" data-panel="dewatermark">
           <header class="panel-head">
-            <h2>动态照片去水印</h2>
-            <p>支持手机动态照片（安卓 .jpg 内嵌视频、iPhone .livp/.mov）与 GIF：在预览上拖出水印区域，选择裁切、遮盖或修复。可导出 MP4，也可保留动态照片格式。移动水印无法完全去除。</p>
+            <h2>视频去水印</h2>
+            <p>支持 MP4 / MOV 视频、手机动态照片（安卓 .jpg 内嵌视频、iPhone .livp）与 GIF：在预览上拖出水印区域，选择裁切、遮盖或修复。视频导出 MP4 并保留原声，动态照片可保留原格式。</p>
           </header>
           <div class="chosen-wrap">
             <div class="chosen" id="chosen-dewatermark"></div>
             <div class="chosen-actions">
-              <button class="ghost" type="button" data-add="dewatermark">＋ 选择动态照片/动图</button>
+              <button class="ghost" type="button" data-add="dewatermark">＋ 选择视频/动态照片</button>
             </div>
           </div>
 
@@ -362,7 +362,7 @@
           </div>
 
           <footer class="panel-foot">
-            <p class="hint" id="dewatermarkHint">尚未选择动图</p>
+            <p class="hint" id="dewatermarkHint">尚未选择视频</p>
             <button class="primary" type="button" data-run="dewatermark">开始去水印</button>
           </footer>
         </section>
@@ -403,6 +403,6 @@
   <div class="toasts" id="toasts"></div>
 </div>
 <script src="./vendor/qmcwasm.js"></script>
-<script type="module" src="./app.js?v=6"></script>
+<script type="module" src="./app.js?v=7"></script>
 </body>
 </html>

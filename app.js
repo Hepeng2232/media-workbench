@@ -1,6 +1,6 @@
 'use strict';
 
-import * as localApi from './engine/index.js';
+import * as localApi from './engine/index.js?v=7';
 
 /* ============ 基础工具 ============ */
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -25,7 +25,7 @@ const state = {
 const wmState = { assetId: null, box: null };
 
 const KIND_LABEL = { video: '视频', audio: '音频' };
-const ACCEPT = /\.(mp4|m4v|mov|mp3|m4a|aac|wav|flac|gif|qmc[0-9]?|qmcflac|qmcogg|mflac0?|mgg[0-9]?|tkm|bkcmp3|bkcflac)$/i;
+const ACCEPT = /\.(mp4|m4v|mov|mp3|m4a|aac|wav|flac|gif|jpe?g|livp|qmc[0-9]?|qmcflac|qmcogg|mflac0?|mgg[0-9]?|tkm|bkcmp3|bkcflac)$/i;
 
 function escapeHtml(text) {
   return String(text == null ? '' : text)
@@ -436,7 +436,7 @@ function bindChosen() {
         title: name === 'merge-video' ? '添加视频片段'
           : name === 'merge-audio' ? '添加音频片段'
             : name === 'extract-audio' ? '选择要提取音轨的视频'
-              : name === 'dewatermark' ? '选择动态照片或 GIF'
+              : name === 'dewatermark' ? '选择视频、动态照片或动图'
                 : '选择素材',
         multiple: name === 'merge-video' || name === 'merge-audio',
         filter,
@@ -525,7 +525,7 @@ function pickerAssets() {
   const filter = pickerConfig ? pickerConfig.filter : 'any';
   return state.assets.filter((asset) => {
     if (filter === 'any') return true;
-    if (filter === 'animated') return Boolean(asset.animated || asset.motion);
+    if (filter === 'animated') return Boolean(asset.animated || asset.motion || asset.kind === 'video');
     return asset.kind === filter;
   });
 }
@@ -537,7 +537,7 @@ function renderPicker() {
   if (!assets.length) {
     const label = pickerConfig.filter === 'video' ? '素材库里还没有视频'
       : pickerConfig.filter === 'audio' ? '素材库里还没有音频'
-        : pickerConfig.filter === 'animated' ? '素材库里还没有动态照片或 GIF'
+        : pickerConfig.filter === 'animated' ? '素材库里还没有视频、动态照片或动图'
           : '素材库是空的';
     body.innerHTML = `<p class="empty" style="padding:18px 4px">${label}，请先在左侧导入文件。</p>`;
     $('#pickerConfirm').disabled = true;
@@ -696,7 +696,7 @@ function bindRanges() {
   });
 }
 
-/* ============ 动态照片去水印 ============ */
+/* ============ 视频去水印 ============ */
 
 const WM_SIDE_LABEL = { bottom: '底部', right: '右侧', top: '顶部', left: '左侧' };
 
@@ -727,7 +727,7 @@ function syncWmFormatOptions(asset) {
   const motionOption = select.querySelector('[data-motion-option]');
   if (gifOption) gifOption.hidden = !isGif;
   if (motionOption) motionOption.hidden = !isMotion;
-  select.value = isMotion ? 'mp4' : 'gif';
+  select.value = isGif ? 'gif' : 'mp4';
 }
 
 function setupWmStage(asset) {
@@ -736,14 +736,14 @@ function setupWmStage(asset) {
   const video = $('#wmVideo');
   const sel = $('#wmSelect');
   if (!wrap || !img || !sel) return;
-  const supported = asset && (asset.animated || asset.motion);
+  const supported = asset && (asset.animated || asset.motion || (asset.kind === 'video' && !asset.encrypted));
   if (!supported) {
     wmState.assetId = null;
     wmState.box = null;
     wrap.hidden = true;
     img.removeAttribute('src');
     img.hidden = false;
-    if (video) { video.hidden = true; video.removeAttribute('src'); }
+    if (video) { video.hidden = true; video.pause(); video.removeAttribute('src'); }
     sel.hidden = true;
     return;
   }
@@ -752,14 +752,15 @@ function setupWmStage(asset) {
   wmState.box = null;
   sel.hidden = true;
   wrap.hidden = false;
-  if (asset.motion && !asset.animated && video) {
+  const useVideo = Boolean(video && !asset.animated && asset.kind === 'video');
+  if (useVideo) {
     img.hidden = true;
     img.removeAttribute('src');
     video.hidden = false;
     video.src = asset.url;
     video.load();
   } else {
-    if (video) { video.hidden = true; video.removeAttribute('src'); }
+    if (video) { video.hidden = true; video.pause(); video.removeAttribute('src'); }
     img.hidden = false;
     img.src = asset.url;
   }
@@ -1074,19 +1075,19 @@ function refreshPanel(name) {
   if (name === 'dewatermark') {
     const asset = assetById(ids[0]);
     if (!asset) {
-      setHint('dewatermarkHint', '尚未选择动态照片或 GIF');
+      setHint('dewatermarkHint', '尚未选择视频、动态照片或动图');
       setRunState(name, false);
       updateWmModeUI();
       return;
     }
-    if (!asset.animated && !asset.motion) {
-      setHint('dewatermarkHint', '请选择手机动态照片（.jpg/.livp）或 GIF', true);
+    if (!asset.animated && !asset.motion && asset.kind !== 'video') {
+      setHint('dewatermarkHint', '请选择视频（.mp4/.mov）、动态照片（.jpg/.livp）或 GIF', true);
       setRunState(name, false);
       return;
     }
     setHint('dewatermarkHint', wmState.box
       ? `${asset.name} · 已框选 ${wmState.box.w}×${wmState.box.h}`
-      : `${asset.name} · 请先在预览图上框选水印区域`);
+      : `${asset.name} · 请先在预览上框选水印区域`);
     setRunState(name, Boolean(wmState.box));
     updateWmModeUI();
   }
@@ -1172,7 +1173,7 @@ async function uploadOne(file, label) {
 async function uploadFiles(files) {
   const valid = files.filter((file) => ACCEPT.test(file.name));
   const skipped = files.length - valid.length;
-  if (skipped > 0) toast(`已忽略 ${skipped} 个不支持的文件（仅支持 MP4 / MP3 / MOV / M4A / WAV）`, 'err');
+  if (skipped > 0) toast(`已忽略 ${skipped} 个不支持的文件（仅支持 MP4 / MP3 / MOV / M4A / WAV / GIF / 动态照片）`, 'err');
   if (!valid.length) return;
 
   let index = 0;
@@ -1210,7 +1211,7 @@ const TASK_NAMES = {
   mux: '视频配乐',
   trim: '片段裁剪',
   convert: '格式导出',
-  dewatermark: '动图去水印',
+  dewatermark: '视频去水印',
 };
 
 function createJobCard(job) {
@@ -1390,10 +1391,10 @@ function bindRun() {
           await submitTask(type, { itemId: id, format, options: readVideoSettings(panel) });
         } else if (type === 'dewatermark') {
           const id = state.selection[type][0];
-          if (!id) throw new Error('请选择 GIF 动图');
+          if (!id) throw new Error('请选择要去水印的视频、动态照片或动图');
           const asset = assetById(id);
-          if (!asset || (!asset.animated && !asset.motion)) throw new Error('请选择手机动态照片或 GIF');
-          if (!wmState.box) throw new Error('请先在预览图上框选水印区域');
+          if (!asset || (!asset.animated && !asset.motion && asset.kind !== 'video')) throw new Error('请选择视频、动态照片或 GIF');
+          if (!wmState.box) throw new Error('请先在预览上框选水印区域');
           const fpsValue = panel.querySelector('[name="wmFps"]').value;
           await submitTask(type, {
             itemId: id,
