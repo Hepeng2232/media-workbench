@@ -1,6 +1,6 @@
-'use strict';
+﻿'use strict';
 
-import * as localApi from './engine/index.js?v=7';
+import * as localApi from './engine/index.js?v=9';
 
 /* ============ 基础工具 ============ */
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -1543,7 +1543,25 @@ async function checkHealth() {
   }
 }
 
+function showInAppBrowserTip() {
+  const ua = navigator.userAgent || '';
+  if (!/MicroMessenger|QQ\/[\d.]+/i.test(ua)) return;
+  if (document.querySelector('.inapp-tip')) return;
+  const tip = document.createElement('div');
+  tip.className = 'inapp-tip';
+  const text = document.createElement('span');
+  text.textContent = '当前是微信/QQ 内置浏览器，选择文件可能无反应。请点右上角「…」→「在浏览器打开」。';
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.textContent = '知道了';
+  close.addEventListener('click', () => tip.remove());
+  tip.append(text, close);
+  const main = document.querySelector('main');
+  main.parentNode.insertBefore(tip, main);
+}
+
 async function init() {
+  showInAppBrowserTip();
   mountSettings();
   bindTabs();
   bindUpload();

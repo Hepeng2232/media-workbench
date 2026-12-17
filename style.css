@@ -888,3 +888,17 @@ input[type="range"]::-webkit-slider-thumb { background: #f7efe4; border-color: #
   .tab { min-height: 36px; padding: 8px 12px; }
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.inapp-tip {
+  display: flex; align-items: center; gap: 12px;
+  padding: 9px 16px; font-size: 12px; line-height: 1.5;
+  color: #e8d3bd; background: rgba(230, 177, 132, 0.14);
+  border-bottom: 1px solid rgba(230, 177, 132, 0.25);
+}
+.inapp-tip span { flex: 1 1 auto; }
+.inapp-tip button {
+  flex: 0 0 auto; padding: 5px 10px; border-radius: 7px;
+  border: 1px solid rgba(230, 177, 132, 0.45);
+  background: rgba(230, 177, 132, 0.12); color: #f0dcc7; font-size: 11.5px;
+}
+@media (max-width: 720px) { .inapp-tip { padding: 8px 12px; font-size: 11.5px; } }

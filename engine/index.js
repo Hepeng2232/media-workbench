@@ -148,7 +148,7 @@ export async function upload(file, onProgress = () => {}) {
   if (MOTION_INPUT_EXT.has(ext)) {
     onProgress(12, '解析动态照片');
     const parsed = await motion.parseMotionPhoto(raw, ext, name);
-    if (parsed.kind === 'none') throw new Error('没有在这个文件里找到内嵌视频，它可能不是手机动态照片');
+    if (parsed.kind === 'none') throw new Error('没有在这个文件里找到内嵌视频：它可能不是动态照片，或云相册导出时已转成静态图。请用手机「文件」App 选择相机目录里的原始 .jpg');
     motionInfo = { kind: parsed.kind, ext, videoName: parsed.videoName || '' };
     sourceBlob = new Blob([raw.slice().buffer], { type: 'application/octet-stream' });
     bytes = parsed.video;
