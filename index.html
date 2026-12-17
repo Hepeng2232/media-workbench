@@ -28,10 +28,10 @@
   <main>
     <aside class="sidebar">
       <div class="dropzone" id="dropzone" tabindex="0">
-        <input type="file" id="fileInput" multiple accept=".mp4,.m4v,.mov,.mp3,.m4a,.aac,.wav,.flac,.gif,.jpg,.jpeg,.livp,.qmc0,.qmc2,.qmc3,.qmc4,.qmc6,.qmc8,.qmcflac,.qmcogg,.mflac,.mflac0,.mgg,.mgg0,.mgg1,.mgg3,.tkm,.bkcmp3,.bkcflac" hidden />
+        <input type="file" id="fileInput" multiple accept="image/*,video/*,audio/*,.jpg,.jpeg,.livp,.qmc0,.qmc2,.qmc3,.qmc4,.qmc6,.qmc8,.qmcflac,.qmcogg,.mflac,.mflac0,.mgg,.mgg0,.mgg1,.mgg3,.tkm,.bkcmp3,.bkcflac" hidden />
         <div class="dz-icon">＋</div>
-        <strong>拖入视频 / 音频</strong>
-        <span>MP4 · MP3 · MOV · M4A · WAV · GIF</span>
+        <strong>拖入视频 / 音频 / 照片</strong>
+        <span>MP4 · MOV · MP3 · GIF · JPG/LIVP 动态照片</span>
         <span class="dz-extra">也支持 QQ 音乐加密格式（.qmc3 / .qmcflac / .mflac / .mgg）</span>
         <span class="dz-extra">文件只在本机处理，不会上传服务器</span>
         <button class="primary sm" id="pickFiles" type="button">选择文件</button>
@@ -404,6 +404,6 @@
   <div class="toasts" id="toasts"></div>
 </div>
 <script src="./vendor/qmcwasm.js"></script>
-<script type="module" src="./app.js?v=7"></script>
+<script type="module" src="./app.js?v=8"></script>
 </body>
 </html>

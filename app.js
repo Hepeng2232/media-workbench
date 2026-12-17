@@ -1173,7 +1173,12 @@ async function uploadOne(file, label) {
 async function uploadFiles(files) {
   const valid = files.filter((file) => ACCEPT.test(file.name));
   const skipped = files.length - valid.length;
-  if (skipped > 0) toast(`已忽略 ${skipped} 个不支持的文件（仅支持 MP4 / MP3 / MOV / M4A / WAV / GIF / 动态照片）`, 'err');
+  const heic = files.filter((file) => !ACCEPT.test(file.name) && /\.(heic|heif)$/i.test(file.name));
+  if (heic.length) {
+    toast(`${heic[0].name}：HEIC 是静态照片，里面没有视频。iPhone 动态照片请用「文件」App 导入 .livp，或直接选择 .MOV 视频。`, 'err');
+  } else if (skipped > 0) {
+    toast(`已忽略 ${skipped} 个不支持的文件（仅支持 MP4 / MP3 / MOV / M4A / WAV / GIF / 动态照片）`, 'err');
+  }
   if (!valid.length) return;
 
   let index = 0;
