@@ -261,10 +261,13 @@ function renderAssets() {
     node.className = `asset ${asset.kind}${asset.animated ? ' animated' : ''}`;
     node.dataset.id = asset.id;
     node.innerHTML = `
-      <button class="thumb" type="button" title="预览" data-preview="${asset.id}">${asset.animated ? '动' : asset.kind === 'video' ? '▶' : '♪'}</button>
+      <button class="thumb" type="button" title="预览" data-preview="${asset.id}">
+        <span class="thumb-icon">${asset.animated ? '动' : asset.kind === 'video' ? '▶' : '♪'}</span>
+        <span class="thumb-dur">${escapeHtml(asset.durationText || '')}</span>
+      </button>
       <div class="asset-main">
         <div class="asset-name" title="${escapeHtml(asset.name)}">${escapeHtml(asset.name)}</div>
-        <div class="asset-meta"><span>${escapeHtml(assetMeta(asset))}</span></div>
+        <div class="asset-meta"><span class="asset-meta-text">${escapeHtml(assetMeta(asset))}</span><span class="asset-tag">${escapeHtml(String(asset.ext || '').replace('.', '').toUpperCase())}</span></div>
       </div>
       <div class="asset-actions">
         ${asset.encrypted ? `<button class="mp3" type="button" data-mp3="${asset.id}" title="转为 MP3">MP3</button>` : ''}
@@ -383,14 +386,20 @@ function renderChosen(name) {
     chip.className = 'chip';
     chip.dataset.id = id;
     chip.innerHTML = `
-      <span class="chip-index">${index + 1}</span>
+      <div class="chip-top">
+        <span class="chip-index">${index + 1}</span>
+        <button type="button" class="chip-x" data-rm="1" title="移除">✕</button>
+      </div>
+      <div class="chip-thumb">${asset.animated ? '动' : asset.kind === 'video' ? '▶' : '♪'}<em>${escapeHtml(asset.durationText || '')}</em></div>
       <div class="chip-main">
         <div class="chip-name" title="${escapeHtml(asset.name)}">${escapeHtml(asset.name)}</div>
         <div class="chip-meta">${escapeHtml(assetMeta(asset))}</div>
       </div>
-      <div class="chip-tools">
-        ${ids.length > 1 ? '<button type="button" data-move="-1" title="上移">↑</button><button type="button" data-move="1" title="下移">↓</button>' : ''}
-        <button type="button" class="rm" data-rm="1" title="移除">✕</button>
+      <div class="chip-foot">
+        <span class="chip-tag">${escapeHtml(String(asset.ext || '').replace('.', '').toUpperCase())}</span>
+        <div class="chip-tools">
+          ${ids.length > 1 ? '<button type="button" data-move="-1" title="上移">↑</button><button type="button" data-move="1" title="下移">↓</button>' : ''}
+        </div>
       </div>`;
     box.appendChild(chip);
   });
@@ -1110,6 +1119,8 @@ function syncOutputSettings(name) {
 function bindUpload() {
   const zone = $('#dropzone');
   const input = $('#fileInput');
+  const addBtn = $('#assetAdd');
+  if (addBtn) addBtn.addEventListener('click', (event) => { event.stopPropagation(); input.click(); });
 
   $('#pickFiles').addEventListener('click', (event) => {
     event.stopPropagation();

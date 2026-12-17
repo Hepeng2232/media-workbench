@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#1a1613" />
 <title>影音工作台 · 浏览器版</title>
-<link rel="stylesheet" href="./style.css?v=8" />
+<link rel="stylesheet" href="./style.css?v=9" />
 </head>
 <body>
 <div class="app">
@@ -16,7 +16,7 @@
       </div>
       <div class="brand-text">
         <h1>影音工作台</h1>
-        <p>浏览器版 · MP4 拼接 · MP3 合并 · 提取音轨 · 视频配乐 · 裁剪 · 转码 · 视频去水印</p>
+        <p>浏览器本地处理 · 文件不上传</p>
       </div>
     </div>
     <div class="top-actions">
@@ -42,10 +42,18 @@
       </div>
       <div class="section-head">
         <h2>素材库</h2>
-        <span class="count" id="assetCount">0</span>
+        <div class="section-tools">
+          <span class="count" id="assetCount">0</span>
+          <button class="asset-add" id="assetAdd" type="button" title="导入文件" aria-label="导入文件">＋</button>
+        </div>
       </div>
       <div class="assets" id="assetList">
         <p class="empty">还没有素材，先导入 MP4 或 MP3。</p>
+      </div>
+      <div class="promo-card" aria-hidden="true">
+        <div class="promo-scene"></div>
+        <strong>让创作更简单</strong>
+        <span>让故事更动人</span>
       </div>
     </aside>
 
@@ -370,19 +378,36 @@
       </div>
 
       <section class="queue">
-        <div class="section-head">
-          <h2>任务进度</h2>
-          <button class="ghost sm" id="refreshOutputs" type="button">刷新文件</button>
-        </div>
-        <div class="jobs" id="jobList"><p class="empty">还没有运行中的任务。</p></div>
-        <div class="section-head">
-          <h2>输出文件</h2>
-          <span class="count" id="outputCount">0</span>
-        </div>
-        <div class="outputs" id="outputList"><p class="empty">生成的视频与音频会出现在这里。</p></div>
+        <section class="rail-card">
+          <div class="section-head">
+            <h2>任务进度</h2>
+            <button class="ghost sm" id="refreshOutputs" type="button">刷新</button>
+          </div>
+          <div class="jobs" id="jobList"><p class="empty">还没有运行中的任务。</p></div>
+        </section>
+        <section class="rail-card">
+          <div class="section-head">
+            <h2>输出文件</h2>
+            <span class="count" id="outputCount">0</span>
+          </div>
+          <div class="outputs" id="outputList"><p class="empty">生成的视频与音频会出现在这里。</p></div>
+          <p class="rail-note">文件保存在浏览器本地，可逐条下载</p>
+        </section>
       </section>
     </section>
   </main>
+
+  <footer class="statusbar">
+    <div class="status-left">
+      <i class="status-dot"></i>
+      <span>就绪 · 浏览器本地处理</span>
+    </div>
+    <div class="status-right">
+      <span>ffmpeg.wasm</span>
+      <span>文件不上传</span>
+      <span>输出仅保存在本机</span>
+    </div>
+  </footer>
 
   <div class="modal" id="picker" hidden>
     <div class="modal-card">
@@ -404,6 +429,6 @@
   <div class="toasts" id="toasts"></div>
 </div>
 <script src="./vendor/qmcwasm.js"></script>
-<script type="module" src="./app.js?v=9"></script>
+<script type="module" src="./app.js?v=10"></script>
 </body>
 </html>
